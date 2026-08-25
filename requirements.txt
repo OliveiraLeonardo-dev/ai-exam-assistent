@@ -1,0 +1,6 @@
+boto3
+pymupdf
+sentence-transformers
+numpy
+python-dotenv
+tiktoken
