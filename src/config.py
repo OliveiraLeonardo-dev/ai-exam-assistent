@@ -3,7 +3,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-AWS_REGION = os.getenv("AWS_REGION", "sa-east-1")
+AWS_REGION = os.getenv(
+    "AWS_REGION",
+    "sa-east-1"
+)
 
 S3_BUCKET = os.getenv(
     "S3_BUCKET",
@@ -24,3 +27,5 @@ PDF_KEY = os.getenv(
     "PDF_KEY",
     "exams/petrobras/ciencia_de_dados.pdf"
 )
+
+CHUNKS_PREFIX = "chunks/"

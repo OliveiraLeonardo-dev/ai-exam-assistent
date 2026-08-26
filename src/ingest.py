@@ -2,6 +2,8 @@ import boto3
 import pymupdf
 import tiktoken
 
+from sentence_transformers import SentenceTransformer
+
 from config import (
     AWS_REGION,
     S3_BUCKET,
@@ -10,9 +12,7 @@ from config import (
 
 
 def download_pdf_from_s3():
-    """
-    Baixa o PDF armazenado no S3 e retorna seus bytes.
-    """
+    """Download the PDF from S3 and return its bytes."""
 
     s3 = boto3.client(
         "s3",
@@ -28,9 +28,7 @@ def download_pdf_from_s3():
 
 
 def extract_text(pdf_bytes):
-    """
-    Extrai o texto de cada página do PDF.
-    """
+    """Extract text from each PDF page."""
 
     document = pymupdf.open(
         stream=pdf_bytes,
@@ -54,15 +52,15 @@ def extract_text(pdf_bytes):
 
 
 def chunk_text(text, chunk_size=500, overlap=100):
-    """
-    Divide o texto em chunks baseados em tokens.
+    """Split text into token-based chunks."""
 
-    chunk_size:
-        Número máximo de tokens por chunk.
+    if chunk_size <= 0:
+        raise ValueError("chunk_size deve ser maior que zero.")
 
-    overlap:
-        Número de tokens repetidos entre chunks consecutivos.
-    """
+    if overlap < 0 or overlap >= chunk_size:
+        raise ValueError(
+            "overlap deve ser maior ou igual a zero e menor que chunk_size."
+        )
 
     tokenizer = tiktoken.get_encoding(
         "cl100k_base"
@@ -91,6 +89,26 @@ def chunk_text(text, chunk_size=500, overlap=100):
     return chunks
 
 
+def generate_embeddings(chunks):
+    """Generate normalized embeddings for all chunks."""
+
+    print("\nCarregando embedding model...")
+
+    model = SentenceTransformer(
+        "sentence-transformers/all-MiniLM-L6-v2"
+    )
+
+    print("Gerando embeddings...")
+
+    embeddings = model.encode(
+        chunks,
+        normalize_embeddings=True,
+        show_progress_bar=True
+    )
+
+    return embeddings
+
+
 if __name__ == "__main__":
 
     print("=" * 60)
@@ -98,10 +116,10 @@ if __name__ == "__main__":
     print("=" * 60)
 
     # ---------------------------------------------------------
-    # 1. Download
+    # 1. Download PDF
     # ---------------------------------------------------------
 
-    print("\n[1/3] Baixando PDF do S3...")
+    print("\n[1/4] Baixando PDF do S3...")
 
     pdf_bytes = download_pdf_from_s3()
 
@@ -110,10 +128,10 @@ if __name__ == "__main__":
     )
 
     # ---------------------------------------------------------
-    # 2. Text extraction
+    # 2. Extract text
     # ---------------------------------------------------------
 
-    print("\n[2/3] Extraindo texto...")
+    print("\n[2/4] Extraindo texto...")
 
     pages = extract_text(
         pdf_bytes
@@ -123,7 +141,6 @@ if __name__ == "__main__":
         f"Páginas processadas: {len(pages)}"
     )
 
-    # Junta todas as páginas em um único texto
     full_text = "\n".join(
         page["text"]
         for page in pages
@@ -138,7 +155,7 @@ if __name__ == "__main__":
     # 3. Chunking
     # ---------------------------------------------------------
 
-    print("\n[3/3] Criando chunks...")
+    print("\n[3/4] Criando chunks...")
 
     chunks = chunk_text(
         full_text,
@@ -151,35 +168,37 @@ if __name__ == "__main__":
     )
 
     # ---------------------------------------------------------
-    # Preview
+    # 4. Embeddings
     # ---------------------------------------------------------
 
+    print("\n[4/4] Gerando embeddings...")
+
+    embeddings = generate_embeddings(
+        chunks
+    )
+
     print("\n" + "=" * 60)
-    print("PRIMEIRO CHUNK")
+    print("EMBEDDINGS GERADOS")
     print("=" * 60)
 
-    print(chunks[0])
+    print(
+        f"Quantidade: {len(embeddings)}"
+    )
+
+    print(
+        f"Dimensão: {embeddings.shape[1]}"
+    )
+
+    print(
+        f"Formato: {embeddings.dtype}"
+    )
+
+    print("\nPrimeiro embedding:")
+
+    print(
+        embeddings[0]
+    )
 
     print("\n" + "=" * 60)
     print("PIPELINE CONCLUÍDO")
     print("=" * 60)
-
-    print(
-        f"\nPáginas : {len(pages)}"
-    )
-
-    print(
-        f"Caracteres : {len(full_text):,}"
-    )
-
-    print(
-        f"Chunks : {len(chunks)}"
-    )
-
-    print(
-        f"Chunk size : 500 tokens"
-    )
-
-    print(
-        f"Overlap : 100 tokens"
-    )
